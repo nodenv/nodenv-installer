@@ -21,5 +21,5 @@ permissions: read-all
 
 jobs:
   sync:
-    uses: nodenv/.github/.github/workflows/sync-default-branch.yml@v7.0.9
+    uses: nodenv/.github/.github/workflows/sync-default-branch.yml@01e040ae4850b8e589e1300d71f8af1690000d6a # v7.0.9
     permissions: { contents: write }
