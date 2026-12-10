@@ -37,6 +37,10 @@ with_nodenv_in_home() {
   create_wrapper "$HOME/.nodenv/bin/nodenv" "$PWD/node_modules/.bin/nodenv"
 }
 
+with_home_nodenv_in_path() {
+  PATH="$HOME/.nodenv/bin:$PATH"
+}
+
 with_nodenv_symlink() {
   mkdir -p "$TEST_DIR/bin"
   ln -s "$PWD/node_modules/.bin/nodenv" "$TEST_DIR/bin/nodenv"

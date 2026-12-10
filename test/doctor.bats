@@ -2,6 +2,31 @@
 
 load test_helper
 
+# Clones a repo from a local stand-in for github.
+# with_clone owner/repo dir "remote branches" [clone options]
+with_clone() {
+  local remote="$TEST_DIR/github/$1.git" work="$TEST_DIR/work/$1" dir="$2" branch
+  local url="https://github.com/$1.git" branches="$3"
+  shift 3
+
+  export GIT_CONFIG_NOSYSTEM=1
+  export GIT_CONFIG_GLOBAL="$TEST_DIR/gitconfig"
+  mkdir -p "$TEST_DIR"
+  git config --global user.name test
+  git config --global user.email test@example.com
+  git config --global "url.$TEST_DIR/github/.insteadOf" https://github.com/
+
+  create_wrapper "$work/bin/nodenv" "$PWD/node_modules/.bin/nodenv"
+  git init -q "$work"
+  git -C "$work" add .
+  git -C "$work" commit -q -m "initial commit"
+  git init -q --bare "$remote"
+  for branch in $branches; do
+    git -C "$work" push -q "$remote" "HEAD:refs/heads/$branch"
+  done
+  git clone -q "$@" "$url" "$dir"
+}
+
 @test "reports bin in PATH - missing" {
   run nodenv-doctor
 
@@ -31,7 +56,7 @@ load test_helper
 @test "reports bin in PATH - multiple" {
   with_nodenv
   with_nodenv_in_home
-  PATH="$HOME/.nodenv/bin:$PATH"
+  with_home_nodenv_in_path
 
   run nodenv-doctor
 
@@ -135,5 +160,83 @@ Checking for nodenv shims in PATH: OK
 Checking \`nodenv install' support: $NODENV_ROOT/plugins/nodenv-install/bin/nodenv-install \(.*\)
 Counting installed Node versions: 1 versions
 Auditing installed plugins: OK
+Checking for git clones that use \`master': OK
 OUT
+}
+
+@test "reports clones using master - OK, on main" {
+  with_nodenv
+  with_clone nodenv/nodenv-foo "$NODENV_ROOT/plugins/nodenv-foo" "main master" -b main
+
+  run nodenv-doctor
+
+  assert_line "Checking for git clones that use \`master': OK"
+}
+
+@test "reports clones using master - nodenv" {
+  with_clone nodenv/nodenv "$HOME/.nodenv" "main master" -b master --single-branch
+  with_home_nodenv_in_path
+
+  run nodenv-doctor
+
+  assert_line "Checking for git clones that use \`master': found"
+  assert_line "  git -C \"$HOME/.nodenv\" checkout main"
+}
+
+@test "reports clones using master - plugin" {
+  with_nodenv
+  with_clone nodenv/nodenv-foo "$NODENV_ROOT/plugins/nodenv-foo" "main master" -b master --single-branch
+  with_clone nodenv/nodenv-bar "$NODENV_ROOT/plugins/nodenv-bar" "main master" -b main
+
+  run nodenv-doctor
+
+  assert_line "Checking for git clones that use \`master': found"
+  assert_line "  git -C \"$NODENV_ROOT/plugins/nodenv-foo\" checkout main"
+  refute_line --partial nodenv-bar
+}
+
+@test "reports clones using master - third-party plugin with main" {
+  with_nodenv
+  with_clone someone/foo "$NODENV_ROOT/plugins/foo" "main master" -b master
+
+  run nodenv-doctor
+
+  assert_line "Checking for git clones that use \`master': found"
+}
+
+@test "reports clones using master - OK, third-party plugin without main" {
+  with_nodenv
+  with_clone someone/foo "$NODENV_ROOT/plugins/foo" master -b master
+
+  run nodenv-doctor
+
+  assert_line "Checking for git clones that use \`master': OK"
+}
+
+@test "reports clones using master - OK, plugin that isn't a clone" {
+  with_nodenv
+  with_clone nodenv/nodenv "$NODENV_ROOT" "main master" -b master
+  with_nodenv_plugin nodenv-foo
+
+  run nodenv-doctor
+
+  assert_line "Checking for git clones that use \`master': OK"
+}
+
+@test "using master doesn't fail, and the suggested commands fix it" {
+  with_nodenv
+  with_nodenv_shims
+  with_nodenv_plugin nodenv-install
+  with_nodes 10.2.3
+  with_clone nodenv/nodenv-foo "$NODENV_ROOT/plugins/nodenv foo" "main master" -b master --single-branch
+
+  run nodenv-doctor
+  assert_success
+  assert_line "Checking for git clones that use \`master': found"
+
+  eval "$(grep '^  git -C' <<<"$output")"
+
+  run nodenv-doctor
+  assert_success
+  assert_line "Checking for git clones that use \`master': OK"
 }
