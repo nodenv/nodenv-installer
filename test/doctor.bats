@@ -39,6 +39,15 @@ load test_helper
   assert_line "Checking for \`nodenv' in PATH: multiple"
 }
 
+@test "reports bin in PATH - OK, with a symlink to the same nodenv" {
+  with_nodenv
+  with_nodenv_symlink
+
+  run nodenv-doctor
+
+  assert_line "Checking for \`nodenv' in PATH: $TEST_DIR/bin/nodenv"
+}
+
 @test "reports shims in PATH - missing" {
   with_nodenv
 

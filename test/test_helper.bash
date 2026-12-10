@@ -5,6 +5,8 @@ load ../node_modules/bats-assert/load
 if [ -z "$TEST_DIR" ]; then
   TEST_DIR="${BATS_TMPDIR}/nodenv"
   TEST_DIR="$(mktemp -d "${TEST_DIR}.XXX" 2>/dev/null || echo "$TEST_DIR")"
+  # nodenv-doctor prints resolved paths, and macOS's temp dir is a symlink
+  TEST_DIR="$(cd "$TEST_DIR" && pwd -P)"
   export TEST_DIR
 
   for nodenv_var in $(env 2>/dev/null | grep '^NODENV_' | cut -d= -f1); do
@@ -23,12 +25,22 @@ teardown() {
   rm -rf "${TEST_DIR:?}"
 }
 
-with_nodenv_in_home() {
-  local nodenv="$PWD/node_modules/.bin/nodenv"
+# Creates a command that runs another one. Unlike a symlink, nodenv-doctor
+# counts it as a separate installation.
+create_wrapper() {
+  mkdir -p "${1%/*}"
+  printf '#!/bin/sh\nexec "%s" "$@"\n' "$2" >"$1"
+  chmod +x "$1"
+}
 
-  mkdir -p "$HOME/.nodenv/bin"
-  cd "$HOME/.nodenv/bin" || return
-  ln -sf "$nodenv" nodenv
+with_nodenv_in_home() {
+  create_wrapper "$HOME/.nodenv/bin/nodenv" "$PWD/node_modules/.bin/nodenv"
+}
+
+with_nodenv_symlink() {
+  mkdir -p "$TEST_DIR/bin"
+  ln -s "$PWD/node_modules/.bin/nodenv" "$TEST_DIR/bin/nodenv"
+  PATH="$TEST_DIR/bin:$PATH"
 }
 
 with_nodenv() {
@@ -44,9 +56,8 @@ with_nodenv_shims() {
 with_nodenv_plugin() {
   local name=$1
   local bin=${2:-$1}
-  local path="$NODENV_ROOT/plugins/$name/bin"
-  mkdir -p "$path"
-  ln -sf "$(command -v grep)" "$path/$bin" # using grep b/c it supports '--version'
+  # using grep b/c it supports '--version'
+  create_wrapper "$NODENV_ROOT/plugins/$name/bin/$bin" "$(command -v grep)"
 }
 
 with_nodes() {

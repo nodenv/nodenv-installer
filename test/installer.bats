@@ -9,6 +9,8 @@ setup() {
   # let the installer choose the default root, ~/.nodenv
   unset NODENV_ROOT
   mkdir -p "$HOME"
+  # used if the installer can't detect the shell from its parent process
+  export SHELL=/bin/bash
 
   # fetch from local repos instead of github, ignoring the user's git config
   export GIT_CONFIG_NOSYSTEM=1
@@ -22,12 +24,15 @@ setup() {
   create_remote node-build nodenv-install
 }
 
-# Writes a fake nodenv that only knows its root
+# Writes a fake nodenv that only supports `root` and `init <shell>`
 create_nodenv() {
   mkdir -p "${1%/*}"
   cat >"$1" <<'SH'
 #!/bin/sh
-echo "${NODENV_ROOT:-$HOME/.nodenv}"
+case "$1" in
+root) echo "${NODENV_ROOT:-$HOME/.nodenv}" ;;
+init) echo "configured $2" ;;
+esac
 SH
   chmod +x "$1"
 }
@@ -88,8 +93,8 @@ refute_brewed() {
   assert_success
   assert_line "Installing nodenv with git..."
   assert_line "Installing node-build with git..."
-  assert_line "All done!"
-  assert_line "1. Run \`~/.nodenv/bin/nodenv init' to view instructions on how to configure nodenv for your shell."
+  assert_line "configured bash"
+  assert_line "All done! After reloading your terminal window, nodenv should be good to go."
   assert [ -x "$HOME/.nodenv/bin/nodenv" ]
   assert [ -x "$HOME/.nodenv/plugins/node-build/bin/nodenv-install" ]
   assert [ -d "$HOME/.nodenv/cache" ]
@@ -129,7 +134,7 @@ refute_brewed() {
   assert_success
   assert_line "Installing nodenv with Homebrew..."
   assert_line "Installing node-build with Homebrew..."
-  assert_line "1. Run \`nodenv init' to view instructions on how to configure nodenv for your shell."
+  assert_line "configured bash"
   assert [ ! -e "$HOME/.nodenv/bin" ]
   assert_brewed install nodenv
   assert_brewed install node-build
