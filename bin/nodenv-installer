@@ -91,10 +91,10 @@ shell="${shell:-$SHELL}"
 shell="${shell##*/}"
 
 case "$shell" in
-bash | zsh| ksh | ksh93 | mksh | fish )
+bash | zsh | ksh | ksh93 | mksh | fish)
   # allow known shells to be configured
   ;;
-* )
+*)
   # default to bash in case the parent process is not a known shell
   shell=bash
   ;;
