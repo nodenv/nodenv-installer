@@ -23,6 +23,7 @@
   ],
   "scripts": {
     "doctor": "bin/nodenv-doctor",
+    "start": "npm run doctor",
     "test": "bats ${CI:+--tap} test",
     "posttest": "npm run lint",
     "lint": "git ls-files bin test */*.*sh | xargs shellcheck",
