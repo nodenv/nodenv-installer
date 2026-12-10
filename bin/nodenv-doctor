@@ -28,6 +28,23 @@ indent() {
   sed 's/^/  /'
 }
 
+# Succeeds if a git clone tracks master when its remote has moved to main
+tracks-old-master() {
+  local dir="$1" prefix upstream remote
+
+  # skip directories that are only inside some other repo, such as Homebrew's
+  prefix="$(git -C "$dir" rev-parse --show-prefix 2>/dev/null)" || return 1
+  [ -z "$prefix" ] || return 1
+
+  upstream="$(git -C "$dir" rev-parse --abbrev-ref '@{upstream}' 2>/dev/null)" || return 1
+  remote="${upstream%/master}"
+  [ "$remote" != "$upstream" ] || return 1
+
+  # all nodenv repos use main; for others, only trust what's been fetched
+  git -C "$dir" config "remote.$remote.url" | grep -q 'github\.com[:/]nodenv/' ||
+    git -C "$dir" rev-parse --quiet --verify "refs/remotes/$remote/main" >/dev/null
+}
+
 printc() {
   local color_name="color_$1"
   local msg="$2"
@@ -219,6 +236,31 @@ for hook in "${hooks[@]}"; do
   fi
 done
 if [ "$plugin_broken" -eq 0 ]; then
+  printc green "OK"
+  echo
+fi
+
+echo -n "Checking for git clones that use \`master': "
+nodenv_bin="$(command -v nodenv | deduplicate-paths)"
+old_master=0
+for dir in "${nodenv_bin%/*/*}" "$NODENV_ROOT"/plugins/*; do
+  if tracks-old-master "$dir"; then
+    if [ "$((old_master++))" -eq 0 ]; then
+      printc yellow "found"
+      echo
+      echo "These still work, but their default branch is now \`main'. To switch to it, run:" | indent
+    fi
+    remote="$(git -C "$dir" rev-parse --abbrev-ref '@{upstream}')"
+    remote="${remote%/master}"
+    {
+      echo
+      echo "git -C \"$dir\" remote set-branches --add $remote main"
+      echo "git -C \"$dir\" fetch $remote"
+      echo "git -C \"$dir\" checkout main"
+    } | indent
+  fi
+done
+if [ "$old_master" -eq 0 ]; then
   printc green "OK"
   echo
 fi
