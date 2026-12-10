@@ -32,7 +32,7 @@ if [ -n "$nodenv" ]; then
     fi
   elif git remote -v 2>/dev/null | grep -q nodenv; then
     echo "Trying to update with git..."
-    git pull --tags origin master
+    git pull --tags origin HEAD
     cd ..
   fi
 else
@@ -46,8 +46,8 @@ else
     mkdir -p ~/.nodenv
     cd ~/.nodenv
     git init
-    git remote add -f -t master origin https://github.com/nodenv/nodenv.git
-    git checkout -b master origin/master
+    git remote add -f -t main origin https://github.com/nodenv/nodenv.git
+    git checkout -b main origin/main
     nodenv=~/.nodenv/bin/nodenv
   fi
 fi
@@ -66,7 +66,7 @@ if [ -n "$node_build" ]; then
     brew upgrade node-build
   elif git remote -v 2>/dev/null | grep -q node-build; then
     echo "Trying to update with git..."
-    git pull origin master
+    git pull origin HEAD
   fi
 else
   if [ -n "$homebrew" ]; then
