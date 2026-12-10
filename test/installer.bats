@@ -47,12 +47,11 @@ create_remote() {
   publish "$1"
 }
 
-# Commits and pushes to main and master, which are kept in sync on github
 publish() {
   local work="${TEST_DIR}/work/$1"
   git -C "$work" add .
   git -C "$work" commit -q -m "update"
-  git -C "$work" push -q origin HEAD:main HEAD:master
+  git -C "$work" push -q origin HEAD:main
 }
 
 publish_update() {
@@ -98,6 +97,7 @@ refute_brewed() {
   assert [ -x "$HOME/.nodenv/bin/nodenv" ]
   assert [ -x "$HOME/.nodenv/plugins/node-build/bin/nodenv-install" ]
   assert [ -d "$HOME/.nodenv/cache" ]
+  assert_equal "$(git -C "$HOME/.nodenv" rev-parse --abbrev-ref '@{upstream}')" origin/main
 }
 
 @test "updates existing git installations" {
@@ -111,6 +111,24 @@ refute_brewed() {
   assert_success
   assert_line "nodenv already seems installed in \`$HOME/.nodenv/bin/nodenv'."
   assert_line "\`nodenv install' command already available in \`$HOME/.nodenv/plugins/node-build/bin/nodenv-install'."
+  assert [ -e "$HOME/.nodenv/new-file" ]
+  assert [ -e "$HOME/.nodenv/plugins/node-build/new-file" ]
+}
+
+@test "updates existing git installations that are on master" {
+  local repo
+  for repo in nodenv node-build; do
+    git -C "${REMOTES}/$repo.git" branch master main
+  done
+  # only fetches master, like older versions of the installer
+  git clone -q -b master --single-branch https://github.com/nodenv/nodenv.git "$HOME/.nodenv"
+  git clone -q -b master --single-branch https://github.com/nodenv/node-build.git "$HOME/.nodenv/plugins/node-build"
+  publish_update nodenv
+  publish_update node-build
+
+  run nodenv-installer
+
+  assert_success
   assert [ -e "$HOME/.nodenv/new-file" ]
   assert [ -e "$HOME/.nodenv/plugins/node-build/new-file" ]
 }
