@@ -13,6 +13,7 @@ if [ -z "$TEST_DIR" ]; then
     unset "$nodenv_var"
   done
   unset nodenv_var
+  unset NODE_BUILD_DEFINITIONS NODE_BUILD_ROOT
 
   export HOME="${TEST_DIR}/home"
   export NODENV_ROOT="${TEST_DIR}/root"
@@ -69,4 +70,29 @@ with_nodes() {
   for node in "$@"; do
     mkdir -p "$path/$node/bin"
   done
+}
+
+# Creates a definitions directory with the given definition files
+with_definitions() {
+  local dir=$1
+  shift
+  mkdir -p "$dir"
+  for def in "$@"; do
+    touch "$dir/$def"
+  done
+}
+
+# Installs a fake node-build through a stand-in for Homebrew, with each extra
+# argument installed as another formula that provides definitions
+with_homebrew_node_build() {
+  local brew="$TEST_DIR/homebrew" formula
+  for formula in node-build "$@"; do
+    with_definitions "$brew/Cellar/$formula/1.0/share/node-build" "$formula-1.0.0"
+    mkdir -p "$brew/opt"
+    ln -s "../Cellar/$formula/1.0" "$brew/opt/$formula"
+  done
+  create_wrapper "$brew/Cellar/node-build/1.0/bin/nodenv-install" "$(command -v grep)"
+  mkdir -p "$brew/bin"
+  ln -s ../Cellar/node-build/1.0/bin/nodenv-install "$brew/bin/nodenv-install"
+  PATH="$brew/bin:$PATH"
 }

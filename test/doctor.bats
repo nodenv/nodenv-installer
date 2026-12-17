@@ -120,6 +120,96 @@ with_clone() {
   assert_line "Checking \`nodenv install' support: multiple"
 }
 
+@test "reports definition paths - in search order" {
+  with_nodenv
+  with_nodenv_plugin nodenv-install
+  with_definitions "$NODENV_ROOT/plugins/nodenv-install/share/node-build" 1.0.0 2.0.0
+  with_definitions "$NODENV_ROOT/plugins/node-build-foo/share/node-build" foo-1.0.0
+  with_definitions "$TEST_DIR/custom" custom-1.0.0
+  export NODE_BUILD_DEFINITIONS="$TEST_DIR/custom"
+
+  run nodenv-doctor
+
+  assert_line "Checking node-build definition paths: OK"
+  assert_output --partial "
+  $TEST_DIR/custom (1 definitions)
+  $NODENV_ROOT/plugins/node-build-foo/share/node-build (1 definitions)
+  $NODENV_ROOT/plugins/nodenv-install/share/node-build (2 definitions)
+Counting"
+}
+
+@test "reports definition paths - NODE_BUILD_ROOT replaces node-build's own" {
+  with_nodenv
+  with_nodenv_plugin nodenv-install
+  with_definitions "$TEST_DIR/root/share/node-build" 1.0.0
+  export NODE_BUILD_ROOT="$TEST_DIR/root"
+
+  run nodenv-doctor
+
+  assert_line "Checking node-build definition paths: OK"
+  assert_line "  $TEST_DIR/root/share/node-build (1 definitions)"
+  refute_line --partial "$NODENV_ROOT/plugins/nodenv-install/share/node-build"
+}
+
+@test "reports definition paths - missing" {
+  with_nodenv
+  with_nodenv_shims
+  with_nodenv_plugin nodenv-install
+  with_definitions "$NODENV_ROOT/plugins/nodenv-install/share/node-build"
+  with_nodes 10.2.3
+  export NODE_BUILD_DEFINITIONS="$TEST_DIR/gone"
+
+  run nodenv-doctor
+
+  assert_failure
+  assert_line "Checking node-build definition paths: warning"
+  assert_line "  $TEST_DIR/gone (not found)"
+  assert_line "  $NODENV_ROOT/plugins/nodenv-install/share/node-build (0 definitions)"
+}
+
+@test "reports definition paths - Homebrew definitions not searched" {
+  with_nodenv
+  with_nodenv_shims
+  with_homebrew_node_build node-build-foo
+  with_nodes 10.2.3
+
+  run nodenv-doctor
+
+  assert_failure
+  assert_line "Checking node-build definition paths: warning"
+  assert_line "  $TEST_DIR/homebrew/Cellar/node-build/1.0/share/node-build (1 definitions)"
+  assert_line "    $TEST_DIR/homebrew/opt/node-build-foo/share/node-build"
+  # shellcheck disable=SC2016 # literal $ on purpose
+  assert_line "  export NODE_BUILD_DEFINITIONS=\"$TEST_DIR/homebrew/opt/node-build-foo/share/node-build"'${NODE_BUILD_DEFINITIONS:+:$NODE_BUILD_DEFINITIONS}"'
+  refute_line --partial "opt/node-build/share"
+}
+
+@test "reports definition paths - Homebrew definitions included, and the suggestion fixes it" {
+  with_nodenv
+  with_nodenv_shims
+  with_homebrew_node_build node-build-foo node-build-bar
+  with_nodes 10.2.3
+
+  run nodenv-doctor
+  assert_failure
+
+  eval "$(grep '^  export NODE_BUILD_DEFINITIONS=' <<<"$output")"
+
+  run nodenv-doctor
+  assert_success
+  assert_line "Checking node-build definition paths: OK"
+  assert_line "  $TEST_DIR/homebrew/Cellar/node-build-bar/1.0/share/node-build (1 definitions)"
+  assert_line "  $TEST_DIR/homebrew/Cellar/node-build-foo/1.0/share/node-build (1 definitions)"
+}
+
+@test "reports definition paths - skipped without a single nodenv-install" {
+  with_nodenv
+
+  run nodenv-doctor
+
+  refute_line --partial "definition paths"
+}
+
 @test "reports nodes - zero" {
   with_nodenv
 
@@ -149,6 +239,7 @@ with_clone() {
   with_nodenv
   with_nodenv_shims
   with_nodenv_plugin nodenv-install
+  with_definitions "$NODENV_ROOT/plugins/nodenv-install/share/node-build" 1.0.0
   with_nodes 10.2.3
 
   run nodenv-doctor
@@ -158,6 +249,8 @@ with_clone() {
 Checking for \`nodenv' in PATH: $PWD/node_modules/.bin/nodenv
 Checking for nodenv shims in PATH: OK
 Checking \`nodenv install' support: $NODENV_ROOT/plugins/nodenv-install/bin/nodenv-install \(.*\)
+Checking node-build definition paths: OK
+  $NODENV_ROOT/plugins/nodenv-install/share/node-build \(1 definitions\)
 Counting installed Node versions: 1 versions
 Auditing installed plugins: OK
 Checking for git clones that use \`master': OK
@@ -227,6 +320,7 @@ OUT
   with_nodenv
   with_nodenv_shims
   with_nodenv_plugin nodenv-install
+  with_definitions "$NODENV_ROOT/plugins/nodenv-install/share/node-build"
   with_nodes 10.2.3
   with_clone nodenv/nodenv-foo "$NODENV_ROOT/plugins/nodenv foo" "main master" -b master --single-branch
 

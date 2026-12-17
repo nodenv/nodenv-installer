@@ -45,6 +45,21 @@ tracks-old-master() {
     git -C "$dir" rev-parse --quiet --verify "refs/remotes/$remote/main" >/dev/null
 }
 
+# Prints the directories node-build searches for definitions, in order:
+# NODE_BUILD_DEFINITIONS, then each plugin's share/node-build (added by
+# nodenv-install), then node-build's own share/node-build (added by node-build)
+definition-dirs() {
+  local node_build_prefix="$1" dir dirs
+  IFS=: read -r -a dirs <<<"${NODE_BUILD_DEFINITIONS:-}" || true
+  for dir in "${dirs[@]}"; do
+    [ -z "$dir" ] || printf "%s\n" "$dir"
+  done
+  for dir in "$NODENV_ROOT"/plugins/*/share/node-build; do
+    [ ! -d "$dir" ] || printf "%s\n" "$dir"
+  done
+  printf "%s\n" "${NODE_BUILD_ROOT:-$node_build_prefix}/share/node-build"
+}
+
 printc() {
   local color_name="color_$1"
   local msg="$2"
@@ -194,6 +209,57 @@ else
   } | indent
   echo
   : $((warnings++))
+fi
+
+if [ -n "$nodenv_installs" ] && [ "$num_installs" -eq 1 ]; then
+  echo -n "Checking node-build definition paths: "
+  node_build_prefix="${nodenv_installs%/bin/*}"
+  definition_dirs="$(definition-dirs "$node_build_prefix" | deduplicate-paths | awk '!seen[$0]++')"
+
+  # Homebrew installs definition plugins outside of nodenv's plugins directory,
+  # so node-build only finds them if they're added to NODE_BUILD_DEFINITIONS
+  excluded_dirs=""
+  if [[ $node_build_prefix == */Cellar/* ]]; then
+    for dir in "${node_build_prefix%%/Cellar/*}"/opt/*/share/node-build; do
+      [ -d "$dir" ] || continue
+      resolved="$(deduplicate-paths <<<"$dir")"
+      grep -qxF "$resolved" <<<"$definition_dirs" ||
+        excluded_dirs+="${excluded_dirs:+$'\n'}$dir"
+    done
+  fi
+
+  listing=""
+  missing_dirs=""
+  while IFS= read -r dir; do
+    if [ -d "$dir" ]; then
+      num_defs="$(find "$dir" -mindepth 1 -maxdepth 1 -type f | count-lines)"
+      listing+="${dir} (${num_defs} definitions)"$'\n'
+    else
+      listing+="${dir} $(printc yellow "(not found)")"$'\n'
+      missing_dirs=true
+    fi
+  done <<<"$definition_dirs"
+
+  if [ -z "$missing_dirs" ] && [ -z "$excluded_dirs" ]; then
+    printc green "OK"
+    echo
+    printf "%s" "$listing" | indent
+  else
+    printc yellow "warning"
+    echo
+    printf "%s" "$listing" | indent
+    if [ -n "$excluded_dirs" ]; then
+      {
+        echo
+        echo "These definitions are installed by Homebrew, but node-build doesn't search them:"
+        indent <<<"$excluded_dirs"
+        echo "To include them, add this to your shell's initialization file:"
+        echo "export NODE_BUILD_DEFINITIONS=\"$(paste -sd: - <<<"$excluded_dirs")\${NODE_BUILD_DEFINITIONS:+:\$NODE_BUILD_DEFINITIONS}\""
+      } | indent
+    fi
+    echo
+    : $((warnings++))
+  fi
 fi
 
 echo -n "Counting installed Node versions: "
