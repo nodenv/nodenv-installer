@@ -45,9 +45,7 @@ tracks-old-master() {
     git -C "$dir" rev-parse --quiet --verify "refs/remotes/$remote/main" >/dev/null
 }
 
-# Prints the directories node-build searches for definitions, in order:
-# NODE_BUILD_DEFINITIONS, then each plugin's share/node-build (added by
-# nodenv-install), then node-build's own share/node-build (added by node-build)
+# Prints the directories node-build searches for definitions, in search order
 definition-dirs() {
   local node_build_prefix="$1" dir dirs
   IFS=: read -r -a dirs <<<"${NODE_BUILD_DEFINITIONS:-}" || true
