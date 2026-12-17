@@ -126,9 +126,7 @@ with_clone() {
   with_definitions "$NODENV_ROOT/plugins/nodenv-install/share/node-build" 1.0.0 2.0.0
   with_definitions "$NODENV_ROOT/plugins/node-build-foo/share/node-build" foo-1.0.0
   with_definitions "$TEST_DIR/custom" custom-1.0.0
-  export NODE_BUILD_DEFINITIONS="$TEST_DIR/custom"
-
-  run nodenv-doctor
+  NODE_BUILD_DEFINITIONS="$TEST_DIR/custom" run nodenv-doctor
 
   assert_line "Checking node-build definition paths: OK"
   assert_output --partial "
@@ -142,9 +140,7 @@ Counting"
   with_nodenv
   with_nodenv_plugin nodenv-install
   with_definitions "$TEST_DIR/root/share/node-build" 1.0.0
-  export NODE_BUILD_ROOT="$TEST_DIR/root"
-
-  run nodenv-doctor
+  NODE_BUILD_ROOT="$TEST_DIR/root" run nodenv-doctor
 
   assert_line "Checking node-build definition paths: OK"
   assert_line "  $TEST_DIR/root/share/node-build (1 definitions)"
@@ -157,9 +153,7 @@ Counting"
   with_nodenv_plugin nodenv-install
   with_definitions "$NODENV_ROOT/plugins/nodenv-install/share/node-build"
   with_nodes 10.2.3
-  export NODE_BUILD_DEFINITIONS="$TEST_DIR/gone"
-
-  run nodenv-doctor
+  NODE_BUILD_DEFINITIONS="$TEST_DIR/gone" run nodenv-doctor
 
   assert_failure
   assert_line "Checking node-build definition paths: warning"
