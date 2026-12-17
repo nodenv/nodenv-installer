@@ -9,6 +9,7 @@
 
 - [nodenv-installer](#nodenv-installer)
 - [nodenv-doctor](#nodenv-doctor)
+  - [Doctor hooks for plugins](#doctor-hooks-for-plugins)
 - [Credits](#credits)
 
 <!-- tocstop -->
@@ -69,6 +70,18 @@ with npx/npm:
 ```sh
 npx -p @nodenv/nodenv-installer nodenv-doctor
 ```
+
+### Doctor hooks for plugins
+
+Plugins can add their own checks to nodenv-doctor with a `doctor` hook: a
+Bash script at `etc/nodenv.d/doctor/<name>.bash` in the plugin, found the
+same way as nodenv's other hooks (see `nodenv hooks doctor`).
+
+nodenv-doctor sources each hook in a subshell, in the current directory, with
+`NODENV_ROOT` exported and nodenv's and plugins' commands in `PATH`, the same
+as for nodenv's own hooks. A hook reports a problem by
+failing (a non-zero `return` or `exit`, or a failing last command), and
+nodenv-doctor shows what it printed.
 
 ## Credits
 
