@@ -28,6 +28,15 @@ indent() {
   sed 's/^/  /'
 }
 
+# Run directly if already in plugin mode (otherwise HOOK_PATH is duplicated)
+list-hooks() {
+  if command -v nodenv-hooks >/dev/null; then
+    nodenv-hooks "$1"
+  else
+    nodenv hooks "$1"
+  fi
+}
+
 # Sources a doctor hook with nodenv's PATH and NODENV_ROOT; call it in a subshell
 run-doctor-hook() {
   local nodenv_libexec plugin_bin hook_path="$PATH"
@@ -230,7 +239,7 @@ echo -n "Auditing installed plugins: "
 plugin_broken=0
 # nodenv's own hook types, node-build's, and doctor's
 for hook_type in $(nodenv hooks --complete) install uninstall doctor; do
-  hooks_list="$(nodenv hooks "$hook_type" || true)"
+  hooks_list="$(list-hooks "$hook_type" || true)"
   [ -n "$hooks_list" ] || continue
   # a hook found more than once is likely a plugin installed twice, and runs twice
   while IFS= read -r hook_name; do
@@ -252,7 +261,7 @@ if [ "$plugin_broken" -eq 0 ]; then
   echo
 fi
 
-hooks_list="$(nodenv hooks doctor || true)"
+hooks_list="$(list-hooks doctor || true)"
 if [ -n "$hooks_list" ]; then
   echo "Running plugins' doctor hooks:"
   IFS=$'\n' read -r -d '' -a hooks <<<"$hooks_list" || true
