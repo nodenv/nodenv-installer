@@ -180,7 +180,7 @@ OUT
   run nodenv-doctor
 
   assert_line "Checking for git clones that use \`master': found"
-  assert_line "  git -C \"$HOME/.nodenv\" checkout main"
+  assert_line "  git -C \"$HOME/.nodenv\" checkout --track origin/main"
 }
 
 @test "reports clones using master - plugin" {
@@ -191,7 +191,7 @@ OUT
   run nodenv-doctor
 
   assert_line "Checking for git clones that use \`master': found"
-  assert_line "  git -C \"$NODENV_ROOT/plugins/nodenv-foo\" checkout main"
+  assert_line "  git -C \"$NODENV_ROOT/plugins/nodenv-foo\" checkout --track origin/main"
   refute_line --partial nodenv-bar
 }
 
@@ -238,5 +238,19 @@ OUT
 
   run nodenv-doctor
   assert_success
+  assert_line "Checking for git clones that use \`master': OK"
+}
+
+@test "suggested commands fix master when a local main already exists" {
+  with_nodenv
+  with_clone nodenv/nodenv-foo "$NODENV_ROOT/plugins/nodenv-foo" "main master" -b main
+  git -C "$NODENV_ROOT/plugins/nodenv-foo" checkout -q master
+
+  run nodenv-doctor
+  assert_line "  git -C \"$NODENV_ROOT/plugins/nodenv-foo\" checkout main"
+
+  eval "$(grep '^  git -C' <<<"$output")"
+
+  run nodenv-doctor
   assert_line "Checking for git clones that use \`master': OK"
 }
