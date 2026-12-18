@@ -28,6 +28,18 @@ indent() {
   sed 's/^/  /'
 }
 
+# Sources a doctor hook with nodenv's PATH and NODENV_ROOT; call it in a subshell
+run-doctor-hook() {
+  local nodenv_libexec plugin_bin hook_path="$PATH"
+  nodenv_libexec="$(command -v nodenv | deduplicate-paths)"
+  for plugin_bin in "$NODENV_ROOT"/plugins/*/bin; do
+    [ ! -d "$plugin_bin" ] || hook_path="${plugin_bin}:${hook_path}"
+  done
+  hook_path="${nodenv_libexec%/*}:${hook_path}"
+  # shellcheck disable=SC1090
+  PATH="$hook_path" NODENV_ROOT="$NODENV_ROOT" source "$1" 2>&1
+}
+
 # Succeeds if a git clone tracks master when its remote has moved to main
 tracks-old-master() {
   local dir="$1" prefix upstream remote
@@ -238,6 +250,23 @@ done
 if [ "$plugin_broken" -eq 0 ]; then
   printc green "OK"
   echo
+fi
+
+hooks_list="$(nodenv hooks doctor || true)"
+if [ -n "$hooks_list" ]; then
+  echo "Running plugins' doctor hooks:"
+  IFS=$'\n' read -r -d '' -a hooks <<<"$hooks_list" || true
+  for hook in "${hooks[@]}"; do
+    hook_name="${hook##*/}"
+    echo -n "  ${hook_name%.bash}: "
+    if hook_output="$(run-doctor-hook "$hook")"; then
+      printc green "OK"
+    else
+      printc red "failed (exit status $?)"
+    fi
+    echo
+    [ -z "$hook_output" ] || indent <<<"$hook_output" | indent
+  done
 fi
 
 echo -n "Checking for git clones that use \`master': "

@@ -254,3 +254,85 @@ OUT
   run nodenv-doctor
   assert_line "Checking for git clones that use \`master': OK"
 }
+
+# Creates a doctor hook with the given body
+with_doctor_hook() {
+  mkdir -p "${1%/*}"
+  printf '%s\n' "$2" >"$1"
+}
+
+@test "doctor hooks - skipped when there aren't any" {
+  with_nodenv
+
+  run nodenv-doctor
+
+  refute_line --partial "doctor hooks"
+}
+
+@test "doctor hooks - OK" {
+  with_nodenv
+  with_nodenv_shims
+  with_nodenv_plugin nodenv-install
+  with_nodes 10.2.3
+  with_doctor_hook "$TEST_DIR/hooks/doctor/ok.bash" "true"
+
+  NODENV_HOOK_PATH="$TEST_DIR/hooks" run nodenv-doctor
+
+  assert_success
+  assert_line "Running plugins' doctor hooks:"
+  assert_line "  ok: OK"
+}
+
+@test "doctor hooks - show output from a hook that succeeds" {
+  with_nodenv
+  with_nodenv_shims
+  with_nodenv_plugin nodenv-install
+  with_nodes 10.2.3
+  with_doctor_hook "$TEST_DIR/hooks/doctor/info.bash" "echo 'using 2 vars files'"
+
+  NODENV_HOOK_PATH="$TEST_DIR/hooks" run nodenv-doctor
+
+  assert_success
+  assert_line "  info: OK"
+  assert_line "    using 2 vars files"
+}
+
+@test "doctor hooks - report a plugin's problems" {
+  with_nodenv
+  with_nodenv_shims
+  with_nodenv_plugin nodenv-install
+  with_nodes 10.2.3
+  local plugin="$NODENV_ROOT/plugins/nodenv-foo"
+  mkdir -p "$plugin/bin"
+  printf '#!/bin/sh\necho "foo is misconfigured"\nexit 1\n' >"$plugin/bin/nodenv-foo"
+  chmod +x "$plugin/bin/nodenv-foo"
+  with_doctor_hook "$plugin/etc/nodenv.d/doctor/foo.bash" "nodenv-foo --check"
+
+  run nodenv-doctor
+
+  # a failing hook isn't a doctor warning
+  assert_success
+  assert_line "  foo: failed (exit status 1)"
+  assert_line "    foo is misconfigured"
+}
+
+@test "doctor hooks - report a failure without output" {
+  with_nodenv
+  with_doctor_hook "$TEST_DIR/hooks/doctor/silent.bash" "exit 3"
+
+  NODENV_HOOK_PATH="$TEST_DIR/hooks" run nodenv-doctor
+
+  assert_line "  silent: failed (exit status 3)"
+  # the hook's exit doesn't end doctor
+  assert_line "Checking for git clones that use \`master': OK"
+}
+
+@test "doctor hooks - run with nodenv's commands and NODENV_ROOT" {
+  with_nodenv
+  # shellcheck disable=SC2016 # expands in the hook
+  with_doctor_hook "$TEST_DIR/hooks/doctor/env.bash" '[ "$(nodenv-root)" = "$NODENV_ROOT" ] || { echo "wrong env"; false; }'
+
+  NODENV_HOOK_PATH="$TEST_DIR/hooks" run nodenv-doctor
+
+  assert_line "  env: OK"
+}
