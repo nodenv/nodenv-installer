@@ -161,6 +161,15 @@ with_hook() {
   assert_line "Auditing installed plugins: OK"
 }
 
+@test "reports plugins - OK, run as nodenv doctor" {
+  with_nodenv
+  with_hook "$NODENV_ROOT/plugins/nodenv-foo/etc/nodenv.d/exec/foo.bash"
+
+  run nodenv doctor
+
+  assert_line "Auditing installed plugins: OK"
+}
+
 @test "reports plugins - duplicate hooks" {
   with_nodenv
   with_hook "$NODENV_ROOT/plugins/nodenv-foo/etc/nodenv.d/exec/foo.bash"
@@ -379,6 +388,15 @@ with_doctor_hook() {
   assert_line "  silent: failed (exit status 3)"
   # the hook's exit doesn't end doctor
   assert_line "Checking for git clones that use \`master': OK"
+}
+
+@test "doctor hooks - run once when run as nodenv doctor" {
+  with_nodenv
+  with_doctor_hook "$NODENV_ROOT/plugins/nodenv-foo/etc/nodenv.d/doctor/foo.bash" "echo ran"
+
+  run nodenv doctor
+
+  assert_equal "$(grep -c '^  foo: ' <<<"$output")" 1
 }
 
 @test "doctor hooks - run with nodenv's commands and NODENV_ROOT" {
