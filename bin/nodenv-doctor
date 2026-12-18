@@ -227,25 +227,25 @@ else
 fi
 
 echo -n "Auditing installed plugins: "
-hooks_list="$(nodenv hooks exec || true)"
-IFS=$'\n' read -r -d '' -a hooks <<<"$hooks_list" || true
 plugin_broken=0
-for hook in "${hooks[@]}"; do
-  plugin_name=
-  message=
-
-  if [ -n "$plugin_name" ]; then
+# nodenv's own hook types, node-build's, and doctor's
+for hook_type in $(nodenv hooks --complete) install uninstall doctor; do
+  hooks_list="$(nodenv hooks "$hook_type" || true)"
+  [ -n "$hooks_list" ] || continue
+  # a hook found more than once is likely a plugin installed twice, and runs twice
+  while IFS= read -r hook_name; do
     if [ "$((plugin_broken++))" -eq 0 ]; then
       printc yellow "warning"
       echo
     fi
     {
-      printc bright "$plugin_name"
-      echo " $message"
-      echo "  (found in \`${hook}')"
+      echo "The $hook_type hook \`$hook_name' was found more than once, so it runs more than once."
+      echo "Its plugin may be installed twice. Please remove all but one of these:"
+      awk -F/ -v name="$hook_name" '$NF == name' <<<"$hooks_list" | indent
     } | indent
+    echo
     : $((warnings++))
-  fi
+  done < <(awk -F/ '{ print $NF }' <<<"$hooks_list" | sort | uniq -d)
 done
 if [ "$plugin_broken" -eq 0 ]; then
   printc green "OK"

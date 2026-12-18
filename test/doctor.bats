@@ -145,6 +145,60 @@ with_clone() {
   assert_line "Auditing installed plugins: OK"
 }
 
+# Creates an empty hook
+with_hook() {
+  mkdir -p "${1%/*}"
+  touch "$1"
+}
+
+@test "reports plugins - OK, with the same hook name for different commands" {
+  with_nodenv
+  with_hook "$TEST_DIR/hooks/exec/foo.bash"
+  with_hook "$TEST_DIR/hooks/which/foo.bash"
+
+  NODENV_HOOK_PATH="$TEST_DIR/hooks" run nodenv-doctor
+
+  assert_line "Auditing installed plugins: OK"
+}
+
+@test "reports plugins - duplicate hooks" {
+  with_nodenv
+  with_hook "$NODENV_ROOT/plugins/nodenv-foo/etc/nodenv.d/exec/foo.bash"
+  with_hook "$TEST_DIR/brew/etc/nodenv.d/exec/foo.bash"
+  with_hook "$TEST_DIR/brew/etc/nodenv.d/exec/bar.bash"
+
+  NODENV_HOOK_PATH="$TEST_DIR/brew/etc/nodenv.d" run nodenv-doctor
+
+  assert_failure
+  assert_line "Auditing installed plugins: warning"
+  assert_line "  The exec hook \`foo.bash' was found more than once, so it runs more than once."
+  assert_line "    $TEST_DIR/brew/etc/nodenv.d/exec/foo.bash"
+  assert_line "    $NODENV_ROOT/plugins/nodenv-foo/etc/nodenv.d/exec/foo.bash"
+  refute_line --partial "bar.bash"
+}
+
+@test "reports plugins - duplicate hooks for node-build" {
+  with_nodenv
+  with_hook "$TEST_DIR/a/install/foo.bash"
+  with_hook "$TEST_DIR/b/install/foo.bash"
+
+  NODENV_HOOK_PATH="$TEST_DIR/a:$TEST_DIR/b" run nodenv-doctor
+
+  assert_failure
+  assert_line "  The install hook \`foo.bash' was found more than once, so it runs more than once."
+}
+
+@test "reports plugins - duplicate doctor hooks" {
+  with_nodenv
+  with_hook "$TEST_DIR/a/doctor/foo.bash"
+  with_hook "$TEST_DIR/b/doctor/foo.bash"
+
+  NODENV_HOOK_PATH="$TEST_DIR/a:$TEST_DIR/b" run nodenv-doctor
+
+  assert_failure
+  assert_line "  The doctor hook \`foo.bash' was found more than once, so it runs more than once."
+}
+
 @test "reports clean setup" {
   with_nodenv
   with_nodenv_shims
