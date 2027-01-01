@@ -185,7 +185,8 @@ nodenv_installs="$({
   ls "$NODENV_ROOT"/plugins/*/bin/nodenv-install 2>/dev/null || true
   command-list nodenv-install 2>/dev/null || true
 } | deduplicate-paths)"
-num_installs="$(count-lines <<<"$nodenv_installs")"
+num_installs=0 # a here-string always ends in a newline, so don't count an empty list
+[ -z "$nodenv_installs" ] || num_installs="$(count-lines <<<"$nodenv_installs")"
 if [ -z "$nodenv_installs" ]; then
   printc red "not found"
   echo
