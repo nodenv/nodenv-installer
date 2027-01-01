@@ -128,6 +128,25 @@ with_clone() {
   assert_line "Counting installed Node versions: none"
 }
 
+@test "reports nodes - zero, suggests nodenv install" {
+  with_nodenv
+  with_nodenv_plugin nodenv-install
+
+  run nodenv-doctor
+
+  assert_line "Counting installed Node versions: none"
+  assert_line -p "You can install Node versions like so: nodenv install"
+}
+
+@test "reports nodes - zero, without nodenv install doesn't suggest it" {
+  with_nodenv
+
+  run nodenv-doctor
+
+  assert_line "Counting installed Node versions: none"
+  refute_line -p "You can install Node versions like so"
+}
+
 @test "reports nodes - some" {
   with_nodenv
   with_nodes 10.2.3 12.5.6
